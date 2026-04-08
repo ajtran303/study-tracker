@@ -1,0 +1,1948 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Study Tracker API",
+    "version": "1.0.0",
+    "description": "Personal study tracker with spaced repetition, syllabus import, and study session tracking. All responses use an envelope: `{ data, error }`. On success `error` is `null`; on failure `data` is `null` and `error` contains `code` and `message`."
+  },
+  "servers": [
+    { "url": "/api/v1", "description": "API v1" }
+  ],
+  "tags": [
+    { "name": "Auth", "description": "Registration and login (single-user system)" },
+    { "name": "Import", "description": "Syllabus bulk import" },
+    { "name": "Courses", "description": "Course CRUD" },
+    { "name": "Topics", "description": "Topic CRUD (nested under courses)" },
+    { "name": "Assignments", "description": "Assignment CRUD (nested under courses)" },
+    { "name": "Exams", "description": "Exam CRUD (nested under courses)" },
+    { "name": "Flashcards", "description": "Flashcard listing, upload, and SRS review" },
+    { "name": "Study Sessions", "description": "Study session tracking and statistics" },
+    { "name": "Dashboard", "description": "Deadlines, daily summary, analytics, and calendar" }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "schemas": {
+      "ErrorEnvelope": {
+        "type": "object",
+        "properties": {
+          "data": { "type": "null", "nullable": true },
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": { "type": "string", "example": "NOT_FOUND" },
+              "message": { "type": "string", "example": "Resource not found" }
+            },
+            "required": ["code", "message"]
+          }
+        },
+        "required": ["data", "error"]
+      },
+      "CourseStatus": {
+        "type": "string",
+        "enum": ["ACTIVE", "ARCHIVED"]
+      },
+      "TopicStatus": {
+        "type": "string",
+        "enum": ["NOT_STARTED", "STARTED", "DONE"]
+      },
+      "AssignmentType": {
+        "type": "string",
+        "enum": ["LAB", "PROJECT", "DISCUSSION", "HOMEWORK"]
+      },
+      "AssignmentStatus": {
+        "type": "string",
+        "enum": ["PENDING", "DONE"]
+      },
+      "ExamType": {
+        "type": "string",
+        "enum": ["QUIZ", "MIDTERM", "FINAL"]
+      },
+      "ExamStatus": {
+        "type": "string",
+        "enum": ["UPCOMING", "COMPLETED"]
+      },
+      "User": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "email": { "type": "string", "format": "email" },
+          "name": { "type": "string" }
+        },
+        "required": ["id", "email", "name"]
+      },
+      "Course": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "userId": { "type": "string" },
+          "code": { "type": "string" },
+          "title": { "type": "string" },
+          "instructor": { "type": "string", "nullable": true },
+          "term": { "type": "string", "nullable": true },
+          "status": { "$ref": "#/components/schemas/CourseStatus" },
+          "color": { "type": "string", "example": "#6366f1" },
+          "sortOrder": { "type": "integer" },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" }
+        },
+        "required": ["id", "userId", "code", "title", "status", "color", "sortOrder", "createdAt", "updatedAt"]
+      },
+      "CourseWithCounts": {
+        "allOf": [
+          { "$ref": "#/components/schemas/Course" },
+          {
+            "type": "object",
+            "properties": {
+              "_count": {
+                "type": "object",
+                "properties": {
+                  "topics": { "type": "integer" },
+                  "assignments": { "type": "integer" },
+                  "exams": { "type": "integer" }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "CourseDetail": {
+        "allOf": [
+          { "$ref": "#/components/schemas/Course" },
+          {
+            "type": "object",
+            "properties": {
+              "topics": {
+                "type": "array",
+                "items": { "$ref": "#/components/schemas/Topic" }
+              },
+              "assignments": {
+                "type": "array",
+                "items": { "$ref": "#/components/schemas/Assignment" }
+              },
+              "exams": {
+                "type": "array",
+                "items": { "$ref": "#/components/schemas/ExamWithExamTopics" }
+              }
+            }
+          }
+        ]
+      },
+      "Topic": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "courseId": { "type": "string" },
+          "title": { "type": "string" },
+          "chapter": { "type": "integer" },
+          "assignedDate": { "type": "string", "format": "date-time", "nullable": true },
+          "status": { "$ref": "#/components/schemas/TopicStatus" },
+          "sortOrder": { "type": "integer" },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" }
+        },
+        "required": ["id", "courseId", "title", "chapter", "status", "sortOrder", "createdAt", "updatedAt"]
+      },
+      "TopicDetail": {
+        "allOf": [
+          { "$ref": "#/components/schemas/Topic" },
+          {
+            "type": "object",
+            "properties": {
+              "flashcards": {
+                "type": "array",
+                "items": { "$ref": "#/components/schemas/Flashcard" }
+              },
+              "examTopics": {
+                "type": "array",
+                "items": { "$ref": "#/components/schemas/ExamTopicWithExam" }
+              }
+            }
+          }
+        ]
+      },
+      "Assignment": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "courseId": { "type": "string" },
+          "title": { "type": "string" },
+          "type": { "$ref": "#/components/schemas/AssignmentType" },
+          "dueDate": { "type": "string", "format": "date-time", "nullable": true },
+          "status": { "$ref": "#/components/schemas/AssignmentStatus" },
+          "sortOrder": { "type": "integer" },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" }
+        },
+        "required": ["id", "courseId", "title", "type", "status", "sortOrder", "createdAt", "updatedAt"]
+      },
+      "Exam": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "courseId": { "type": "string" },
+          "title": { "type": "string" },
+          "type": { "$ref": "#/components/schemas/ExamType" },
+          "dueDate": { "type": "string", "format": "date-time", "nullable": true },
+          "status": { "$ref": "#/components/schemas/ExamStatus" },
+          "sortOrder": { "type": "integer" },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" }
+        },
+        "required": ["id", "courseId", "title", "type", "status", "sortOrder", "createdAt", "updatedAt"]
+      },
+      "ExamTopic": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "examId": { "type": "string" },
+          "topicId": { "type": "string" }
+        },
+        "required": ["id", "examId", "topicId"]
+      },
+      "ExamTopicWithExam": {
+        "allOf": [
+          { "$ref": "#/components/schemas/ExamTopic" },
+          {
+            "type": "object",
+            "properties": {
+              "exam": { "$ref": "#/components/schemas/Exam" }
+            }
+          }
+        ]
+      },
+      "ExamTopicWithTopic": {
+        "allOf": [
+          { "$ref": "#/components/schemas/ExamTopic" },
+          {
+            "type": "object",
+            "properties": {
+              "topic": { "$ref": "#/components/schemas/Topic" }
+            }
+          }
+        ]
+      },
+      "ExamWithExamTopics": {
+        "allOf": [
+          { "$ref": "#/components/schemas/Exam" },
+          {
+            "type": "object",
+            "properties": {
+              "examTopics": {
+                "type": "array",
+                "items": { "$ref": "#/components/schemas/ExamTopic" }
+              }
+            }
+          }
+        ]
+      },
+      "ExamDetail": {
+        "allOf": [
+          { "$ref": "#/components/schemas/Exam" },
+          {
+            "type": "object",
+            "properties": {
+              "examTopics": {
+                "type": "array",
+                "items": { "$ref": "#/components/schemas/ExamTopicWithTopic" }
+              }
+            }
+          }
+        ]
+      },
+      "Flashcard": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "topicId": { "type": "string" },
+          "front": { "type": "string" },
+          "back": { "type": "string" },
+          "nextReviewAt": { "type": "string", "format": "date-time", "nullable": true },
+          "reviewInterval": { "type": "number", "description": "Interval in days (float)" },
+          "easeFactor": { "type": "number", "description": "SM-2 ease factor", "example": 2.5 },
+          "lastReviewedAt": { "type": "string", "format": "date-time", "nullable": true },
+          "repetitions": { "type": "integer" },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" }
+        },
+        "required": ["id", "topicId", "front", "back", "reviewInterval", "easeFactor", "repetitions", "createdAt", "updatedAt"]
+      },
+      "StudySession": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "userId": { "type": "string" },
+          "courseId": { "type": "string", "nullable": true },
+          "startedAt": { "type": "string", "format": "date-time" },
+          "endedAt": { "type": "string", "format": "date-time", "nullable": true },
+          "durationMinutes": { "type": "integer", "nullable": true },
+          "notes": { "type": "string", "nullable": true },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" }
+        },
+        "required": ["id", "userId", "startedAt", "createdAt", "updatedAt"]
+      },
+      "StudySessionWithCourse": {
+        "allOf": [
+          { "$ref": "#/components/schemas/StudySession" },
+          {
+            "type": "object",
+            "properties": {
+              "course": {
+                "type": "object",
+                "nullable": true,
+                "properties": {
+                  "name": { "type": "string" },
+                  "color": { "type": "string" }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "DeadlineItem": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "kind": { "type": "string", "enum": ["assignment", "exam"] },
+          "title": { "type": "string" },
+          "dueDate": { "type": "string", "format": "date-time", "nullable": true },
+          "done": { "type": "boolean" },
+          "courseName": { "type": "string" },
+          "courseColor": { "type": "string" },
+          "type": { "type": "string" }
+        },
+        "required": ["id", "kind", "title", "done", "courseName", "courseColor", "type"]
+      },
+      "DailyDeadlineItem": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "kind": { "type": "string", "enum": ["assignment", "exam"] },
+          "title": { "type": "string" },
+          "dueDate": { "type": "string", "format": "date-time", "nullable": true },
+          "courseName": { "type": "string" },
+          "courseColor": { "type": "string" },
+          "type": { "type": "string" }
+        },
+        "required": ["id", "kind", "title", "courseName", "courseColor", "type"]
+      },
+      "CalendarEvent": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "type": { "type": "string", "enum": ["topic", "assignment", "exam"] },
+          "title": { "type": "string" },
+          "date": { "type": "string", "format": "date-time" },
+          "courseName": { "type": "string" },
+          "courseColor": { "type": "string" },
+          "courseCode": { "type": "string" }
+        },
+        "required": ["id", "type", "title", "date", "courseName", "courseColor", "courseCode"]
+      },
+      "ImportResult": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "userId": { "type": "string" },
+          "code": { "type": "string" },
+          "title": { "type": "string" },
+          "instructor": { "type": "string", "nullable": true },
+          "term": { "type": "string", "nullable": true },
+          "status": { "$ref": "#/components/schemas/CourseStatus" },
+          "color": { "type": "string" },
+          "sortOrder": { "type": "integer" },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" },
+          "topicCount": { "type": "integer" },
+          "assignmentCount": { "type": "integer" },
+          "examCount": { "type": "integer" }
+        },
+        "required": ["id", "userId", "code", "title", "status", "color", "topicCount", "assignmentCount", "examCount"]
+      },
+      "CreateCourseRequest": {
+        "type": "object",
+        "properties": {
+          "code": { "type": "string", "minLength": 1, "example": "CS101" },
+          "title": { "type": "string", "minLength": 1, "example": "Intro to Computer Science" },
+          "instructor": { "type": "string", "nullable": true },
+          "term": { "type": "string", "nullable": true, "example": "Spring 2026" },
+          "color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$", "example": "#6366f1" }
+        },
+        "required": ["code", "title"]
+      },
+      "UpdateCourseRequest": {
+        "type": "object",
+        "properties": {
+          "code": { "type": "string", "minLength": 1 },
+          "title": { "type": "string", "minLength": 1 },
+          "instructor": { "type": "string", "nullable": true },
+          "term": { "type": "string", "nullable": true },
+          "status": { "$ref": "#/components/schemas/CourseStatus" },
+          "color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" }
+        }
+      },
+      "CreateTopicRequest": {
+        "type": "object",
+        "properties": {
+          "title": { "type": "string", "minLength": 1, "example": "Binary Search Trees" },
+          "chapter": { "type": "integer", "minimum": 1, "example": 5 },
+          "assignedDate": { "type": "string", "format": "date-time", "nullable": true }
+        },
+        "required": ["title", "chapter"]
+      },
+      "UpdateTopicRequest": {
+        "type": "object",
+        "properties": {
+          "title": { "type": "string", "minLength": 1 },
+          "chapter": { "type": "integer", "minimum": 1 },
+          "assignedDate": { "type": "string", "format": "date-time", "nullable": true },
+          "status": { "$ref": "#/components/schemas/TopicStatus" }
+        }
+      },
+      "CreateAssignmentRequest": {
+        "type": "object",
+        "properties": {
+          "title": { "type": "string", "minLength": 1, "example": "Lab 3: Sorting" },
+          "type": { "$ref": "#/components/schemas/AssignmentType" },
+          "dueDate": { "type": "string", "format": "date-time", "nullable": true }
+        },
+        "required": ["title"]
+      },
+      "UpdateAssignmentRequest": {
+        "type": "object",
+        "properties": {
+          "title": { "type": "string", "minLength": 1 },
+          "type": { "$ref": "#/components/schemas/AssignmentType" },
+          "dueDate": { "type": "string", "format": "date-time", "nullable": true },
+          "status": { "$ref": "#/components/schemas/AssignmentStatus" }
+        }
+      },
+      "CreateExamRequest": {
+        "type": "object",
+        "properties": {
+          "title": { "type": "string", "minLength": 1, "example": "Midterm 1" },
+          "type": { "$ref": "#/components/schemas/ExamType" },
+          "dueDate": { "type": "string", "format": "date-time", "nullable": true }
+        },
+        "required": ["title"]
+      },
+      "UpdateExamRequest": {
+        "type": "object",
+        "properties": {
+          "title": { "type": "string", "minLength": 1 },
+          "type": { "$ref": "#/components/schemas/ExamType" },
+          "dueDate": { "type": "string", "format": "date-time", "nullable": true },
+          "status": { "$ref": "#/components/schemas/ExamStatus" }
+        }
+      },
+      "FlashcardUploadRequest": {
+        "type": "object",
+        "properties": {
+          "topicId": { "type": "string", "minLength": 1 },
+          "cards": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "properties": {
+                "front": { "type": "string", "minLength": 1, "example": "What is a binary tree?" },
+                "back": { "type": "string", "minLength": 1, "example": "A tree data structure where each node has at most two children." }
+              },
+              "required": ["front", "back"]
+            }
+          },
+          "replace": { "type": "boolean", "default": false, "description": "If true, delete existing cards for this topic before inserting." }
+        },
+        "required": ["topicId", "cards"]
+      },
+      "FlashcardReviewRequest": {
+        "type": "object",
+        "properties": {
+          "quality": { "type": "integer", "minimum": 0, "maximum": 5, "description": "SM-2 quality rating: 0 (total blackout) to 5 (perfect recall).", "example": 4 }
+        },
+        "required": ["quality"]
+      },
+      "CreateStudySessionRequest": {
+        "type": "object",
+        "properties": {
+          "startedAt": { "type": "string", "format": "date-time" },
+          "endedAt": { "type": "string", "format": "date-time", "nullable": true },
+          "durationMinutes": { "type": "integer", "minimum": 1, "maximum": 1440, "nullable": true, "description": "Auto-computed from startedAt/endedAt if omitted." },
+          "courseId": { "type": "string", "nullable": true },
+          "notes": { "type": "string", "nullable": true }
+        },
+        "required": ["startedAt"]
+      },
+      "UpdateStudySessionRequest": {
+        "type": "object",
+        "properties": {
+          "endedAt": { "type": "string", "format": "date-time", "nullable": true },
+          "durationMinutes": { "type": "integer", "minimum": 1, "maximum": 1440, "nullable": true },
+          "notes": { "type": "string", "nullable": true }
+        }
+      },
+      "SyllabusImportRequest": {
+        "type": "object",
+        "properties": {
+          "code": { "type": "string", "minLength": 1, "example": "CS201" },
+          "title": { "type": "string", "minLength": 1, "example": "Data Structures" },
+          "instructor": { "type": "string", "nullable": true, "example": "Dr. Smith" },
+          "term": { "type": "string", "nullable": true, "example": "Fall 2026" },
+          "topics": {
+            "type": "array",
+            "default": [],
+            "items": {
+              "type": "object",
+              "properties": {
+                "title": { "type": "string", "minLength": 1 },
+                "chapter": { "type": "integer", "minimum": 1 },
+                "assignedDate": { "type": "string", "nullable": true, "description": "Date or datetime string (YYYY-MM-DD or ISO 8601)" }
+              },
+              "required": ["title", "chapter"]
+            }
+          },
+          "assignments": {
+            "type": "array",
+            "default": [],
+            "items": {
+              "type": "object",
+              "properties": {
+                "title": { "type": "string", "minLength": 1 },
+                "type": { "type": "string", "enum": ["LAB", "PROJECT", "DISCUSSION", "HOMEWORK"], "description": "Case-insensitive" },
+                "dueDate": { "type": "string", "nullable": true }
+              },
+              "required": ["title", "type"]
+            }
+          },
+          "exams": {
+            "type": "array",
+            "default": [],
+            "items": {
+              "type": "object",
+              "properties": {
+                "title": { "type": "string", "minLength": 1 },
+                "type": { "type": "string", "enum": ["QUIZ", "MIDTERM", "FINAL"], "description": "Case-insensitive" },
+                "topicChapters": { "type": "array", "items": { "type": "integer", "minimum": 1 }, "default": [], "description": "Chapter numbers to link as ExamTopics" },
+                "dueDate": { "type": "string", "nullable": true }
+              },
+              "required": ["title", "type"]
+            }
+          }
+        },
+        "required": ["code", "title"]
+      },
+      "RegisterRequest": {
+        "type": "object",
+        "properties": {
+          "email": { "type": "string", "format": "email", "example": "user@example.com" },
+          "password": { "type": "string", "minLength": 8, "example": "securepass" },
+          "name": { "type": "string", "minLength": 1, "example": "Jane Doe" }
+        },
+        "required": ["email", "password", "name"]
+      },
+      "LoginRequest": {
+        "type": "object",
+        "properties": {
+          "email": { "type": "string", "format": "email" },
+          "password": { "type": "string", "minLength": 1 }
+        },
+        "required": ["email", "password"]
+      }
+    }
+  },
+  "security": [{ "bearerAuth": [] }],
+  "paths": {
+    "/auth/register": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Register a new user",
+        "description": "Creates the single allowed user account. Returns 403 if a user already exists.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RegisterRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "User created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": { "$ref": "#/components/schemas/User" },
+                    "error": { "type": "null", "nullable": true }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Registration is closed (user already exists)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          }
+        }
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Log in and receive a JWT token",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/LoginRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Login successful",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "token": { "type": "string", "description": "JWT token for Bearer auth" },
+                        "user": { "$ref": "#/components/schemas/User" }
+                      },
+                      "required": ["token", "user"]
+                    },
+                    "error": { "type": "null", "nullable": true }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid credentials",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          }
+        }
+      }
+    },
+    "/import": {
+      "post": {
+        "tags": ["Import"],
+        "summary": "Import a full syllabus",
+        "description": "Creates a course with topics, assignments, and exams in a single transaction. Exam `topicChapters` are linked to topics by chapter number.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/SyllabusImportRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Import successful",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": { "$ref": "#/components/schemas/ImportResult" },
+                    "error": { "type": "null", "nullable": true }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          }
+        }
+      }
+    },
+    "/courses": {
+      "get": {
+        "tags": ["Courses"],
+        "summary": "List courses",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": { "$ref": "#/components/schemas/CourseStatus" },
+            "description": "Filter by status. Defaults to ACTIVE."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of courses with child counts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/CourseWithCounts" }
+                    },
+                    "error": { "type": "null", "nullable": true }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Courses"],
+        "summary": "Create a course",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateCourseRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Course created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": { "$ref": "#/components/schemas/Course" },
+                    "error": { "type": "null", "nullable": true }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          }
+        }
+      }
+    },
+    "/courses/{id}": {
+      "parameters": [
+        { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+      ],
+      "get": {
+        "tags": ["Courses"],
+        "summary": "Get course details",
+        "description": "Returns the course with all topics, assignments, and exams (including examTopics).",
+        "responses": {
+          "200": {
+            "description": "Course detail",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": { "$ref": "#/components/schemas/CourseDetail" },
+                    "error": { "type": "null", "nullable": true }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          },
+          "404": {
+            "description": "Course not found",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          }
+        }
+      },
+      "patch": {
+        "tags": ["Courses"],
+        "summary": "Update a course",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/UpdateCourseRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Course updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": { "$ref": "#/components/schemas/Course" },
+                    "error": { "type": "null", "nullable": true }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          },
+          "404": {
+            "description": "Course not found",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["Courses"],
+        "summary": "Delete a course",
+        "description": "Cascades to topics, assignments, exams, exam-topics, and flashcards.",
+        "responses": {
+          "200": {
+            "description": "Course deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": { "id": { "type": "string" } },
+                      "required": ["id"]
+                    },
+                    "error": { "type": "null", "nullable": true }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          },
+          "404": {
+            "description": "Course not found",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          }
+        }
+      }
+    },
+    "/courses/{id}/topics": {
+      "parameters": [
+        { "name": "id", "in": "path", "required": true, "schema": { "type": "string" }, "description": "Course ID" }
+      ],
+      "get": {
+        "tags": ["Topics"],
+        "summary": "List topics for a course",
+        "responses": {
+          "200": {
+            "description": "List of topics ordered by chapter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": { "type": "array", "items": { "$ref": "#/components/schemas/Topic" } },
+                    "error": { "type": "null", "nullable": true }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          },
+          "404": {
+            "description": "Course not found",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Topics"],
+        "summary": "Create a topic in a course",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateTopicRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Topic created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": { "$ref": "#/components/schemas/Topic" },
+                    "error": { "type": "null", "nullable": true }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          },
+          "404": {
+            "description": "Course not found",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          }
+        }
+      }
+    },
+    "/topics/{id}": {
+      "parameters": [
+        { "name": "id", "in": "path", "required": true, "schema": { "type": "string" }, "description": "Topic ID" }
+      ],
+      "get": {
+        "tags": ["Topics"],
+        "summary": "Get topic details",
+        "description": "Returns the topic with its flashcards and linked exams.",
+        "responses": {
+          "200": {
+            "description": "Topic detail",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": { "$ref": "#/components/schemas/TopicDetail" },
+                    "error": { "type": "null", "nullable": true }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          },
+          "404": {
+            "description": "Topic not found",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          }
+        }
+      },
+      "patch": {
+        "tags": ["Topics"],
+        "summary": "Update a topic",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/UpdateTopicRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Topic updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": { "$ref": "#/components/schemas/Topic" },
+                    "error": { "type": "null", "nullable": true }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          },
+          "404": {
+            "description": "Topic not found",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["Topics"],
+        "summary": "Delete a topic",
+        "responses": {
+          "200": {
+            "description": "Topic deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": { "id": { "type": "string" } },
+                      "required": ["id"]
+                    },
+                    "error": { "type": "null", "nullable": true }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          },
+          "404": {
+            "description": "Topic not found",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          }
+        }
+      }
+    },
+    "/courses/{id}/assignments": {
+      "parameters": [
+        { "name": "id", "in": "path", "required": true, "schema": { "type": "string" }, "description": "Course ID" }
+      ],
+      "get": {
+        "tags": ["Assignments"],
+        "summary": "List assignments for a course",
+        "responses": {
+          "200": {
+            "description": "List of assignments ordered by sortOrder",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": { "type": "array", "items": { "$ref": "#/components/schemas/Assignment" } },
+                    "error": { "type": "null", "nullable": true }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          },
+          "404": {
+            "description": "Course not found",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Assignments"],
+        "summary": "Create an assignment in a course",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateAssignmentRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Assignment created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": { "$ref": "#/components/schemas/Assignment" },
+                    "error": { "type": "null", "nullable": true }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          },
+          "404": {
+            "description": "Course not found",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          }
+        }
+      }
+    },
+    "/assignments/{id}": {
+      "parameters": [
+        { "name": "id", "in": "path", "required": true, "schema": { "type": "string" }, "description": "Assignment ID" }
+      ],
+      "patch": {
+        "tags": ["Assignments"],
+        "summary": "Update an assignment",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/UpdateAssignmentRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Assignment updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": { "$ref": "#/components/schemas/Assignment" },
+                    "error": { "type": "null", "nullable": true }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          },
+          "404": {
+            "description": "Assignment not found",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["Assignments"],
+        "summary": "Delete an assignment",
+        "responses": {
+          "200": {
+            "description": "Assignment deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": { "id": { "type": "string" } },
+                      "required": ["id"]
+                    },
+                    "error": { "type": "null", "nullable": true }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          },
+          "404": {
+            "description": "Assignment not found",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          }
+        }
+      }
+    },
+    "/courses/{id}/exams": {
+      "parameters": [
+        { "name": "id", "in": "path", "required": true, "schema": { "type": "string" }, "description": "Course ID" }
+      ],
+      "get": {
+        "tags": ["Exams"],
+        "summary": "List exams for a course",
+        "responses": {
+          "200": {
+            "description": "List of exams ordered by sortOrder",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": { "type": "array", "items": { "$ref": "#/components/schemas/Exam" } },
+                    "error": { "type": "null", "nullable": true }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          },
+          "404": {
+            "description": "Course not found",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Exams"],
+        "summary": "Create an exam in a course",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateExamRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Exam created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": { "$ref": "#/components/schemas/Exam" },
+                    "error": { "type": "null", "nullable": true }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          },
+          "404": {
+            "description": "Course not found",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          }
+        }
+      }
+    },
+    "/exams/{id}": {
+      "parameters": [
+        { "name": "id", "in": "path", "required": true, "schema": { "type": "string" }, "description": "Exam ID" }
+      ],
+      "get": {
+        "tags": ["Exams"],
+        "summary": "Get exam details",
+        "description": "Returns the exam with its linked topics (via examTopics).",
+        "responses": {
+          "200": {
+            "description": "Exam detail with topics",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": { "$ref": "#/components/schemas/ExamDetail" },
+                    "error": { "type": "null", "nullable": true }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          },
+          "404": {
+            "description": "Exam not found",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          }
+        }
+      },
+      "patch": {
+        "tags": ["Exams"],
+        "summary": "Update an exam",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/UpdateExamRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Exam updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": { "$ref": "#/components/schemas/Exam" },
+                    "error": { "type": "null", "nullable": true }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          },
+          "404": {
+            "description": "Exam not found",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["Exams"],
+        "summary": "Delete an exam",
+        "responses": {
+          "200": {
+            "description": "Exam deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": { "id": { "type": "string" } },
+                      "required": ["id"]
+                    },
+                    "error": { "type": "null", "nullable": true }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          },
+          "404": {
+            "description": "Exam not found",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          }
+        }
+      }
+    },
+    "/flashcards": {
+      "get": {
+        "tags": ["Flashcards"],
+        "summary": "List flashcards",
+        "description": "Returns flashcards filtered by topicId or courseId. If neither is provided, returns all flashcards for the user.",
+        "parameters": [
+          {
+            "name": "topicId",
+            "in": "query",
+            "schema": { "type": "string" },
+            "description": "Filter by topic ID"
+          },
+          {
+            "name": "courseId",
+            "in": "query",
+            "schema": { "type": "string" },
+            "description": "Filter by course ID (ignored if topicId is set)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of flashcards",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": { "type": "array", "items": { "$ref": "#/components/schemas/Flashcard" } },
+                    "error": { "type": "null", "nullable": true }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          }
+        }
+      }
+    },
+    "/flashcards/upload": {
+      "post": {
+        "tags": ["Flashcards"],
+        "summary": "Bulk upload flashcards",
+        "description": "Creates flashcards for a topic with default SM-2 values. Optionally replaces existing cards.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/FlashcardUploadRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Cards created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "count": { "type": "integer", "description": "Number of cards created" }
+                      },
+                      "required": ["count"]
+                    },
+                    "error": { "type": "null", "nullable": true }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          },
+          "404": {
+            "description": "Topic not found",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          }
+        }
+      }
+    },
+    "/flashcards/review": {
+      "get": {
+        "tags": ["Flashcards"],
+        "summary": "Get cards due for review",
+        "description": "Returns flashcards where nextReviewAt is null or in the past, filtered to topics linked to UPCOMING exams in ACTIVE courses.",
+        "responses": {
+          "200": {
+            "description": "Flashcards due for review",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": { "type": "array", "items": { "$ref": "#/components/schemas/Flashcard" } },
+                    "error": { "type": "null", "nullable": true }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          }
+        }
+      }
+    },
+    "/flashcards/{id}/review": {
+      "parameters": [
+        { "name": "id", "in": "path", "required": true, "schema": { "type": "string" }, "description": "Flashcard ID" }
+      ],
+      "post": {
+        "tags": ["Flashcards"],
+        "summary": "Submit a flashcard review",
+        "description": "Applies the SM-2 algorithm to update the card's interval, ease factor, repetitions, and next review date.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/FlashcardReviewRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated flashcard with new SRS values",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": { "$ref": "#/components/schemas/Flashcard" },
+                    "error": { "type": "null", "nullable": true }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          },
+          "404": {
+            "description": "Flashcard not found",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          }
+        }
+      }
+    },
+    "/study-sessions": {
+      "get": {
+        "tags": ["Study Sessions"],
+        "summary": "List study sessions",
+        "parameters": [
+          {
+            "name": "courseId",
+            "in": "query",
+            "schema": { "type": "string" },
+            "description": "Filter by course ID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of study sessions (most recent first), with course name/color",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": { "type": "array", "items": { "$ref": "#/components/schemas/StudySessionWithCourse" } },
+                    "error": { "type": "null", "nullable": true }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Study Sessions"],
+        "summary": "Create a study session",
+        "description": "If endedAt is provided but durationMinutes is not, duration is auto-computed.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateStudySessionRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Study session created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": { "$ref": "#/components/schemas/StudySession" },
+                    "error": { "type": "null", "nullable": true }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          },
+          "404": {
+            "description": "Course not found (when courseId is provided)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          }
+        }
+      }
+    },
+    "/study-sessions/{id}": {
+      "parameters": [
+        { "name": "id", "in": "path", "required": true, "schema": { "type": "string" }, "description": "Study session ID" }
+      ],
+      "patch": {
+        "tags": ["Study Sessions"],
+        "summary": "Update a study session",
+        "description": "If endedAt is updated but durationMinutes is not provided, duration is auto-recomputed.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/UpdateStudySessionRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Study session updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": { "$ref": "#/components/schemas/StudySession" },
+                    "error": { "type": "null", "nullable": true }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          },
+          "404": {
+            "description": "Study session not found",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["Study Sessions"],
+        "summary": "Delete a study session",
+        "responses": {
+          "200": {
+            "description": "Study session deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": { "id": { "type": "string" } },
+                      "required": ["id"]
+                    },
+                    "error": { "type": "null", "nullable": true }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          },
+          "404": {
+            "description": "Study session not found",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          }
+        }
+      }
+    },
+    "/study-sessions/stats": {
+      "get": {
+        "tags": ["Study Sessions"],
+        "summary": "Get study session statistics",
+        "description": "Returns total minutes, session count, and per-course breakdowns.",
+        "responses": {
+          "200": {
+            "description": "Aggregated statistics",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "totalMinutes": { "type": "integer" },
+                        "sessionCount": { "type": "integer" },
+                        "byCourse": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "courseId": { "type": "string", "nullable": true },
+                              "name": { "type": "string" },
+                              "color": { "type": "string" },
+                              "totalMinutes": { "type": "integer" }
+                            },
+                            "required": ["courseId", "name", "color", "totalMinutes"]
+                          }
+                        }
+                      },
+                      "required": ["totalMinutes", "sessionCount", "byCourse"]
+                    },
+                    "error": { "type": "null", "nullable": true }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          }
+        }
+      }
+    },
+    "/deadlines": {
+      "get": {
+        "tags": ["Dashboard"],
+        "summary": "List all deadlines",
+        "description": "Returns assignments and exams from ACTIVE courses, sorted by due date ascending.",
+        "parameters": [
+          {
+            "name": "hideDone",
+            "in": "query",
+            "schema": { "type": "string", "enum": ["true", "false"] },
+            "description": "If 'true', exclude completed assignments and exams."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of deadline items",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": { "type": "array", "items": { "$ref": "#/components/schemas/DeadlineItem" } },
+                    "error": { "type": "null", "nullable": true }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          }
+        }
+      }
+    },
+    "/daily": {
+      "get": {
+        "tags": ["Dashboard"],
+        "summary": "Get daily dashboard summary",
+        "description": "Returns upcoming deadlines (next 7 days), in-progress topics, SRS due count, and daily/weekly study stats including streak.",
+        "responses": {
+          "200": {
+            "description": "Daily summary",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "deadlines": {
+                          "type": "array",
+                          "items": { "$ref": "#/components/schemas/DailyDeadlineItem" }
+                        },
+                        "inProgressTopics": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": { "type": "string" },
+                              "title": { "type": "string" },
+                              "courseName": { "type": "string" },
+                              "courseColor": { "type": "string" },
+                              "chapter": { "type": "integer" }
+                            },
+                            "required": ["id", "title", "courseName", "courseColor", "chapter"]
+                          }
+                        },
+                        "srsDueCount": { "type": "integer", "description": "Number of flashcards due for review" },
+                        "stats": {
+                          "type": "object",
+                          "properties": {
+                            "todayMinutes": { "type": "integer" },
+                            "weekAverage": { "type": "integer", "description": "Average daily minutes over the past 7 days" },
+                            "streak": { "type": "integer", "description": "Consecutive days with at least one study session" }
+                          },
+                          "required": ["todayMinutes", "weekAverage", "streak"]
+                        }
+                      },
+                      "required": ["deadlines", "inProgressTopics", "srsDueCount", "stats"]
+                    },
+                    "error": { "type": "null", "nullable": true }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          }
+        }
+      }
+    },
+    "/analytics": {
+      "get": {
+        "tags": ["Dashboard"],
+        "summary": "Get analytics data",
+        "description": "Returns study time broken down by course, average minutes per day of week, and a 90-day heatmap.",
+        "responses": {
+          "200": {
+            "description": "Analytics data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "byCourse": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "courseId": { "type": "string", "nullable": true },
+                              "courseName": { "type": "string" },
+                              "courseColor": { "type": "string" },
+                              "totalMinutes": { "type": "integer" }
+                            },
+                            "required": ["courseId", "courseName", "courseColor", "totalMinutes"]
+                          }
+                        },
+                        "byDayOfWeek": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "day": { "type": "string", "enum": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] },
+                              "minutes": { "type": "integer", "description": "Average minutes for this day of week" }
+                            },
+                            "required": ["day", "minutes"]
+                          }
+                        },
+                        "heatMap": {
+                          "type": "array",
+                          "description": "Last 90 days of study activity, zero-filled",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "date": { "type": "string", "format": "date", "example": "2026-04-07" },
+                              "minutes": { "type": "integer" }
+                            },
+                            "required": ["date", "minutes"]
+                          }
+                        }
+                      },
+                      "required": ["byCourse", "byDayOfWeek", "heatMap"]
+                    },
+                    "error": { "type": "null", "nullable": true }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          }
+        }
+      }
+    },
+    "/calendar": {
+      "get": {
+        "tags": ["Dashboard"],
+        "summary": "Get calendar events",
+        "description": "Returns topics (by assignedDate), assignments, and exams (by dueDate) within a date range. Defaults to all time if no range specified.",
+        "parameters": [
+          {
+            "name": "start",
+            "in": "query",
+            "schema": { "type": "string", "format": "date" },
+            "description": "Start date (YYYY-MM-DD). Defaults to epoch start.",
+            "example": "2026-01-01"
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "schema": { "type": "string", "format": "date" },
+            "description": "End date (YYYY-MM-DD, inclusive). Defaults to far future.",
+            "example": "2026-06-30"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Calendar events sorted by date",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": { "type": "array", "items": { "$ref": "#/components/schemas/CalendarEvent" } },
+                    "error": { "type": "null", "nullable": true }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          },
+          "422": {
+            "description": "Validation error (start after end)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,168 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id            String         @id @default(cuid())
+  email         String         @unique
+  name          String
+  password      String
+  courses       Course[]
+  studySessions StudySession[]
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+}
+
+model Course {
+  id            String        @id @default(cuid())
+  userId        String
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  code          String
+  title         String
+  instructor    String?
+  term          String?
+  status        CourseStatus   @default(ACTIVE)
+  color         String        @default("#6366f1")
+  sortOrder     Int           @default(0)
+  topics        Topic[]
+  assignments   Assignment[]
+  exams         Exam[]
+  studySessions StudySession[]
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  @@index([userId, status])
+}
+
+enum CourseStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+model Topic {
+  id           String      @id @default(cuid())
+  courseId      String
+  course       Course      @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  title        String
+  chapter      Int
+  assignedDate DateTime?
+  status       TopicStatus @default(NOT_STARTED)
+  sortOrder    Int         @default(0)
+  flashcards   Flashcard[]
+  examTopics   ExamTopic[]
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  @@unique([courseId, chapter])
+  @@index([courseId, status])
+}
+
+enum TopicStatus {
+  NOT_STARTED
+  STARTED
+  DONE
+}
+
+model Assignment {
+  id        String           @id @default(cuid())
+  courseId   String
+  course    Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  title     String
+  type      AssignmentType   @default(HOMEWORK)
+  dueDate   DateTime?
+  status    AssignmentStatus @default(PENDING)
+  sortOrder Int              @default(0)
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  @@index([courseId])
+}
+
+enum AssignmentType {
+  LAB
+  PROJECT
+  DISCUSSION
+  HOMEWORK
+}
+
+enum AssignmentStatus {
+  PENDING
+  DONE
+}
+
+model Exam {
+  id         String     @id @default(cuid())
+  courseId     String
+  course     Course     @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  title      String
+  type       ExamType   @default(QUIZ)
+  dueDate    DateTime?
+  status     ExamStatus @default(UPCOMING)
+  examTopics ExamTopic[]
+  sortOrder  Int        @default(0)
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+
+  @@index([courseId])
+}
+
+enum ExamType {
+  QUIZ
+  MIDTERM
+  FINAL
+}
+
+enum ExamStatus {
+  UPCOMING
+  COMPLETED
+}
+
+model ExamTopic {
+  id      String @id @default(cuid())
+  examId  String
+  exam    Exam   @relation(fields: [examId], references: [id], onDelete: Cascade)
+  topicId String
+  topic   Topic  @relation(fields: [topicId], references: [id], onDelete: Cascade)
+
+  @@unique([examId, topicId])
+  @@index([topicId])
+}
+
+model Flashcard {
+  id             String    @id @default(cuid())
+  topicId        String
+  topic          Topic     @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  front          String
+  back           String
+  nextReviewAt   DateTime?
+  reviewInterval Float     @default(0)
+  easeFactor     Float     @default(2.5)
+  lastReviewedAt DateTime?
+  repetitions    Int       @default(0)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([topicId])
+  @@index([nextReviewAt])
+}
+
+model StudySession {
+  id              String   @id @default(cuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  courseId         String?
+  course          Course?  @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  startedAt       DateTime
+  endedAt         DateTime?
+  durationMinutes Int?
+  notes           String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([userId, startedAt])
+}
