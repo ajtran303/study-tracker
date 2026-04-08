@@ -1,12 +1,13 @@
 import { PrismaClient } from "@/generated/prisma/client";
+import { PrismaPg } from "@prisma/adapter-pg";
 
-const globalForPrisma = globalThis as unknown as { prisma: PrismaClient };
+const globalForPrisma = globalThis as unknown as { prisma: InstanceType<typeof PrismaClient> };
 
-// Prisma v6 with prisma-client generator requires an adapter at runtime,
-// but the adapter is configured via the prisma config. Use type assertion
-// to satisfy the constructor signature.
-export const prisma =
-  globalForPrisma.prisma ||
-  (new (PrismaClient as unknown as new () => PrismaClient)());
+function createClient() {
+  const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
+  return new PrismaClient({ adapter });
+}
+
+export const prisma = globalForPrisma.prisma || createClient();
 
 if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma;
