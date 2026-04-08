@@ -113,9 +113,9 @@ describe("GET /api/v1/daily", () => {
         assignments: [],
         exams: [],
         topics: [
-          { id: "t1", title: "Arrays", status: "STARTED", chapter: 1 },
-          { id: "t2", title: "Linked Lists", status: "NOT_STARTED", chapter: 2 },
-          { id: "t3", title: "Trees", status: "DONE", chapter: 3 },
+          { id: "t1", title: "Arrays", status: "STARTED", chapter: "1", sortOrder: 0 },
+          { id: "t2", title: "Linked Lists", status: "NOT_STARTED", chapter: "2", sortOrder: 1 },
+          { id: "t3", title: "Trees", status: "DONE", chapter: "3", sortOrder: 2 },
         ],
       },
     ]);
@@ -128,6 +128,38 @@ describe("GET /api/v1/daily", () => {
     expect(body.data.inProgressTopics).toHaveLength(1);
     expect(body.data.inProgressTopics[0].title).toBe("Arrays");
     expect(body.data.inProgressTopics[0].courseName).toBe("Intro CS");
+  });
+
+  it("next topic uses sortOrder not alphabetical chapter — chapter '2' before '10' when imported first", async () => {
+    mockGetAuthUser.mockResolvedValue(fakeUser);
+    mockPrisma.course.findMany.mockResolvedValue([
+      {
+        id: "c1",
+        title: "Intro CS",
+        color: "#ff0000",
+        code: "CS101",
+        assignments: [],
+        exams: [],
+        topics: [
+          // Imported in this order: "2", "2.1", "2.2", "10"
+          // Alphabetical string sort would give: "10", "2", "2.1", "2.2"
+          // sortOrder preserves import order
+          { id: "t1", title: "Chapter 2", status: "NOT_STARTED", chapter: "2", sortOrder: 0 },
+          { id: "t2", title: "Chapter 2.1", status: "NOT_STARTED", chapter: "2.1", sortOrder: 1 },
+          { id: "t3", title: "Chapter 2.2", status: "NOT_STARTED", chapter: "2.2", sortOrder: 2 },
+          { id: "t4", title: "Chapter 10", status: "NOT_STARTED", chapter: "10", sortOrder: 3 },
+        ],
+      },
+    ]);
+    mockPrisma.flashcard.count.mockResolvedValue(0);
+    mockPrisma.studySession.findMany.mockResolvedValue([]);
+    mockPrisma.studySession.aggregate.mockResolvedValue({ _sum: { durationMinutes: null } });
+
+    const res = await GET(makeRequest("/api/v1/daily"));
+    const body = await res.json();
+    // First NOT_STARTED topic by sortOrder is "2", not "10" (which would come first alphabetically)
+    expect(body.data.nextTopics[0].chapter).toBe("2");
+    expect(body.data.nextTopics[0].title).toBe("Chapter 2");
   });
 
   it("returns SRS due count for exam-scoped flashcards", async () => {

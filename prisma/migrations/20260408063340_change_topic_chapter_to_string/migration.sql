@@ -1,0 +1,2 @@
+-- AlterTable
+ALTER TABLE "Topic" ALTER COLUMN "chapter" SET DATA TYPE TEXT;

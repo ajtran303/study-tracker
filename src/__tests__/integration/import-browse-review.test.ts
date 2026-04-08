@@ -49,7 +49,7 @@ interface MockTopic {
   id: string;
   courseId: string;
   title: string;
-  chapter: number;
+  chapter: string;
 }
 
 interface MockCourse {
@@ -276,17 +276,17 @@ describe("Integration: Import -> Browse -> Review Cycle", () => {
     instructor: "Dr. Smith",
     term: "Fall 2026",
     topics: [
-      { title: "Binary Numbers", chapter: 1 },
-      { title: "Logic Gates", chapter: 2 },
-      { title: "Memory", chapter: 3 },
+      { title: "Binary Numbers", chapter: "1" },
+      { title: "Logic Gates", chapter: "2" },
+      { title: "Memory", chapter: "3" },
     ],
     assignments: [
       { title: "Lab 1", type: "lab", dueDate: "2026-09-15" },
       { title: "Project 1", type: "project", dueDate: "2026-10-01" },
     ],
     exams: [
-      { title: "Midterm", type: "midterm", topicChapters: [1, 2], dueDate: "2026-10-15" },
-      { title: "Final", type: "final", topicChapters: [1, 2, 3], dueDate: "2026-12-10" },
+      { title: "Midterm", type: "midterm", topicChapters: ["1", "2"], dueDate: "2026-10-15" },
+      { title: "Final", type: "final", topicChapters: ["1", "2", "3"], dueDate: "2026-12-10" },
     ],
   };
 
@@ -316,7 +316,7 @@ describe("Integration: Import -> Browse -> Review Cycle", () => {
       const topic = course.topics.find((t) => t.id === et.topicId)!;
       return topic.chapter;
     });
-    expect(linkedChapters.sort()).toEqual([1, 2]);
+    expect(linkedChapters.sort()).toEqual(["1", "2"]);
 
     const final = course.exams.find((e) => e.title === "Final")!;
     expect(final.examTopics).toHaveLength(3);
@@ -324,7 +324,7 @@ describe("Integration: Import -> Browse -> Review Cycle", () => {
 
   it("uploads flashcards for an imported topic, then cards appear in review for UPCOMING exam", () => {
     const course = store.importSyllabus(userId, syllabus);
-    const topic1 = course.topics.find((t) => t.chapter === 1)!;
+    const topic1 = course.topics.find((t) => t.chapter === "1")!;
 
     store.uploadFlashcards(userId, {
       topicId: topic1.id,
@@ -342,7 +342,7 @@ describe("Integration: Import -> Browse -> Review Cycle", () => {
 
   it("reviews a card with quality=5, then card has future nextReviewAt and is no longer due", () => {
     const course = store.importSyllabus(userId, syllabus);
-    const topic1 = course.topics.find((t) => t.chapter === 1)!;
+    const topic1 = course.topics.find((t) => t.chapter === "1")!;
 
     store.uploadFlashcards(userId, {
       topicId: topic1.id,
@@ -365,7 +365,7 @@ describe("Integration: Import -> Browse -> Review Cycle", () => {
 
   it("reviews a card with quality=1, then card resets and appears due again tomorrow", () => {
     const course = store.importSyllabus(userId, syllabus);
-    const topic1 = course.topics.find((t) => t.chapter === 1)!;
+    const topic1 = course.topics.find((t) => t.chapter === "1")!;
 
     store.uploadFlashcards(userId, {
       topicId: topic1.id,
@@ -392,7 +392,7 @@ describe("Integration: Import -> Browse -> Review Cycle", () => {
 
   it("marks exam COMPLETED, then its cards no longer appear in review", () => {
     const course = store.importSyllabus(userId, syllabus);
-    const topic1 = course.topics.find((t) => t.chapter === 1)!;
+    const topic1 = course.topics.find((t) => t.chapter === "1")!;
 
     store.uploadFlashcards(userId, {
       topicId: topic1.id,
@@ -411,6 +411,42 @@ describe("Integration: Import -> Browse -> Review Cycle", () => {
     const final = course.exams.find((e) => e.title === "Final")!;
     store.updateExamStatus(final.id, "COMPLETED");
     expect(store.getDueCards(userId)).toHaveLength(0);
+  });
+
+  it("sub-chapter topics like '2.1' and '2.2' are linked to exams independently", () => {
+    const subChapterSyllabus = {
+      code: "CIST 1001",
+      title: "Intro to Computing",
+      term: "Fall 2026",
+      topics: [
+        { title: "Binary Numbers", chapter: "2" },
+        { title: "Binary Part 1: Counting", chapter: "2.1" },
+        { title: "Binary Part 2: Arithmetic", chapter: "2.2" },
+        { title: "Logic Gates", chapter: "3" },
+      ],
+      assignments: [],
+      exams: [
+        { title: "Quiz 1", type: "quiz", topicChapters: ["2.1", "2.2"] },
+        { title: "Midterm", type: "midterm", topicChapters: ["2", "2.1", "2.2", "3"] },
+      ],
+    };
+
+    const course = store.importSyllabus(userId, subChapterSyllabus);
+
+    const quiz = course.exams.find((e) => e.title === "Quiz 1")!;
+    expect(quiz.examTopics).toHaveLength(2);
+    const quizLinkedChapters = quiz.examTopics.map((et) => {
+      return course.topics.find((t) => t.id === et.topicId)!.chapter;
+    });
+    expect(quizLinkedChapters.sort()).toEqual(["2.1", "2.2"]);
+
+    const midterm = course.exams.find((e) => e.title === "Midterm")!;
+    expect(midterm.examTopics).toHaveLength(4);
+
+    // "2" and "2.1" are distinct — no cross-linking
+    const quiz21Topic = course.topics.find((t) => t.chapter === "2.1")!;
+    const quiz2Topic = course.topics.find((t) => t.chapter === "2")!;
+    expect(quiz21Topic.id).not.toBe(quiz2Topic.id);
   });
 
   it("archives a course, then its deadlines disappear from GET /api/v1/deadlines", () => {

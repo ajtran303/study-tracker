@@ -182,16 +182,16 @@ describe("Integration: Calendar and Deadlines consistency", () => {
     code: "MATH 2001",
     title: "Calculus I",
     topics: [
-      { title: "Limits", chapter: 1 },
-      { title: "Derivatives", chapter: 2 },
+      { title: "Limits", chapter: "1" },
+      { title: "Derivatives", chapter: "2" },
     ],
     assignments: [
       { title: "Homework 1", type: "homework", dueDate: "2026-09-10" },
       { title: "Lab Report", type: "lab", dueDate: "2026-09-17" },
     ],
     exams: [
-      { title: "Quiz 1", type: "quiz", topicChapters: [1], dueDate: "2026-09-20" },
-      { title: "Midterm", type: "midterm", topicChapters: [1, 2], dueDate: "2026-10-15" },
+      { title: "Quiz 1", type: "quiz", topicChapters: ["1"], dueDate: "2026-09-20" },
+      { title: "Midterm", type: "midterm", topicChapters: ["1", "2"], dueDate: "2026-10-15" },
     ],
   };
 

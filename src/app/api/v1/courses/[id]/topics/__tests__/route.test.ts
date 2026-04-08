@@ -49,8 +49,8 @@ describe("GET /api/v1/courses/[id]/topics", () => {
     mockGetAuthUser.mockResolvedValue(fakeUser);
     mockPrisma.course.findFirst.mockResolvedValue({ id: "c1", userId: "user-1" });
     const topics = [
-      { id: "t1", title: "Arrays", chapter: 1 },
-      { id: "t2", title: "Linked Lists", chapter: 2 },
+      { id: "t1", title: "Arrays", chapter: "1" },
+      { id: "t2", title: "Linked Lists", chapter: "2" },
     ];
     mockPrisma.topic.findMany.mockResolvedValue(topics);
 
@@ -61,7 +61,7 @@ describe("GET /api/v1/courses/[id]/topics", () => {
     expect(mockPrisma.topic.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { courseId: "c1" },
-        orderBy: { chapter: "asc" },
+        orderBy: { sortOrder: "asc" },
       })
     );
   });
@@ -73,7 +73,7 @@ describe("POST /api/v1/courses/[id]/topics", () => {
     const res = await POST(
       makeRequest("/api/v1/courses/c1/topics", {
         method: "POST",
-        body: JSON.stringify({ title: "Arrays", chapter: 1 }),
+        body: JSON.stringify({ title: "Arrays", chapter: "1" }),
       }),
       makeParams("c1")
     );
@@ -83,13 +83,13 @@ describe("POST /api/v1/courses/[id]/topics", () => {
   it("creates a topic and returns 201", async () => {
     mockGetAuthUser.mockResolvedValue(fakeUser);
     mockPrisma.course.findFirst.mockResolvedValue({ id: "c1", userId: "user-1" });
-    const created = { id: "t1", title: "Arrays", chapter: 1, courseId: "c1", status: "NOT_STARTED" };
+    const created = { id: "t1", title: "Arrays", chapter: "1", courseId: "c1", status: "NOT_STARTED" };
     mockPrisma.topic.create.mockResolvedValue(created);
 
     const res = await POST(
       makeRequest("/api/v1/courses/c1/topics", {
         method: "POST",
-        body: JSON.stringify({ title: "Arrays", chapter: 1 }),
+        body: JSON.stringify({ title: "Arrays", chapter: "1" }),
       }),
       makeParams("c1")
     );
@@ -97,7 +97,7 @@ describe("POST /api/v1/courses/[id]/topics", () => {
     const body = await res.json();
     expect(body.data).toEqual(created);
     expect(mockPrisma.topic.create).toHaveBeenCalledWith({
-      data: { title: "Arrays", chapter: 1, courseId: "c1" },
+      data: { title: "Arrays", chapter: "1", courseId: "c1" },
     });
   });
 
@@ -108,7 +108,7 @@ describe("POST /api/v1/courses/[id]/topics", () => {
     const res = await POST(
       makeRequest("/api/v1/courses/c1/topics", {
         method: "POST",
-        body: JSON.stringify({ title: "Arrays" }),
+        body: JSON.stringify({ title: "Arrays" }), // missing chapter
       }),
       makeParams("c1")
     );

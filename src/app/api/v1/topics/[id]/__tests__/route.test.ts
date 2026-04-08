@@ -48,7 +48,7 @@ describe("GET /api/v1/topics/[id]", () => {
     const topic = {
       id: "t1",
       title: "Arrays",
-      chapter: 1,
+      chapter: "1",
       status: "NOT_STARTED",
       flashcards: [{ id: "f1", front: "Q", back: "A" }],
       examTopics: [{ id: "et1", exam: { id: "e1", title: "Midterm" } }],

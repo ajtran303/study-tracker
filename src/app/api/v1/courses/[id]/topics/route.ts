@@ -18,7 +18,7 @@ export async function GET(req: NextRequest, { params }: Params) {
 
   const topics = await prisma.topic.findMany({
     where: { courseId },
-    orderBy: { chapter: "asc" },
+    orderBy: { sortOrder: "asc" },
   });
 
   return successResponse(topics);

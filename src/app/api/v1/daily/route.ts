@@ -65,12 +65,12 @@ export async function GET(req: NextRequest) {
   });
 
   // In-progress topics + next topic per course
-  type TopicItem = { id: string; title: string; courseName: string; courseColor: string; courseId: string; chapter: number; courseCode: string };
+  type TopicItem = { id: string; title: string; courseName: string; courseColor: string; courseId: string; chapter: string; courseCode: string };
   const inProgressTopics: TopicItem[] = [];
   const nextTopics: TopicItem[] = [];
 
   for (const course of courses) {
-    const sorted = [...course.topics].sort((a, b) => a.chapter - b.chapter);
+    const sorted = [...course.topics].sort((a, b) => a.sortOrder - b.sortOrder);
     for (const t of sorted) {
       if (t.status === "STARTED") {
         inProgressTopics.push({

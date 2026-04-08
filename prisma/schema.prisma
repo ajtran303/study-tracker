@@ -49,7 +49,7 @@ model Topic {
   courseId      String
   course       Course      @relation(fields: [courseId], references: [id], onDelete: Cascade)
   title        String
-  chapter      Int
+  chapter      String
   assignedDate DateTime?
   status       TopicStatus @default(NOT_STARTED)
   sortOrder    Int         @default(0)

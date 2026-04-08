@@ -33,8 +33,8 @@ const validPayload = {
   instructor: "Dr. Smith",
   term: "Fall 2026",
   topics: [
-    { title: "Intro", chapter: 1, assignedDate: "2026-01-15T00:00:00.000Z" },
-    { title: "Variables", chapter: 2, assignedDate: "2026-01-22T00:00:00.000Z" },
+    { title: "Intro", chapter: "1", assignedDate: "2026-01-15T00:00:00.000Z" },
+    { title: "Variables", chapter: "2", assignedDate: "2026-01-22T00:00:00.000Z" },
   ],
   assignments: [
     { title: "HW1", type: "homework", dueDate: "2026-02-01T00:00:00.000Z" },
@@ -44,7 +44,7 @@ const validPayload = {
     {
       title: "Midterm",
       type: "midterm",
-      topicChapters: [1, 2],
+      topicChapters: ["1", "2"],
       dueDate: "2026-03-01T00:00:00.000Z",
     },
   ],
@@ -68,8 +68,8 @@ describe("POST /api/v1/import", () => {
     });
     mockPrisma.topic.createMany.mockResolvedValue({ count: 2 });
     mockPrisma.topic.findMany.mockResolvedValue([
-      { id: "topic-1", chapter: 1 },
-      { id: "topic-2", chapter: 2 },
+      { id: "topic-1", chapter: "1" },
+      { id: "topic-2", chapter: "2" },
     ]);
     mockPrisma.assignment.createMany.mockResolvedValue({ count: 2 });
     mockPrisma.exam.create.mockResolvedValue({ id: "exam-1" });
@@ -108,12 +108,12 @@ describe("POST /api/v1/import", () => {
       expect(json.error.code).toBe("VALIDATION_ERROR");
     });
 
-    it("returns 422 when topics have duplicate chapter numbers", async () => {
+    it("returns 422 when topics have duplicate chapter labels", async () => {
       const payload = {
         ...validPayload,
         topics: [
-          { title: "Intro", chapter: 1 },
-          { title: "Also Intro", chapter: 1 },
+          { title: "Intro", chapter: "1" },
+          { title: "Also Intro", chapter: "1" },
         ],
         exams: [],
       };
@@ -126,9 +126,9 @@ describe("POST /api/v1/import", () => {
     it("returns 422 when exam topicChapters references nonexistent chapter", async () => {
       const payload = {
         ...validPayload,
-        topics: [{ title: "Intro", chapter: 1 }],
+        topics: [{ title: "Intro", chapter: "1" }],
         exams: [
-          { title: "Midterm", type: "midterm", topicChapters: [1, 99] },
+          { title: "Midterm", type: "midterm", topicChapters: ["1", "99"] },
         ],
       };
       const res = await POST(makeRequest(payload));
@@ -171,14 +171,14 @@ describe("POST /api/v1/import", () => {
           expect.objectContaining({
             courseId: "course-1",
             title: "Intro",
-            chapter: 1,
+            chapter: "1",
             assignedDate: new Date("2026-01-15T12:00:00.000Z"),
             sortOrder: 0,
           }),
           expect.objectContaining({
             courseId: "course-1",
             title: "Variables",
-            chapter: 2,
+            chapter: "2",
             assignedDate: new Date("2026-01-22T12:00:00.000Z"),
             sortOrder: 1,
           }),
@@ -280,11 +280,11 @@ describe("POST /api/v1/import", () => {
       const payload = {
         code: "CS101",
         title: "Intro to CS",
-        topics: [{ title: "Intro", chapter: 1 }],
+        topics: [{ title: "Intro", chapter: "1" }],
         exams: [{ title: "Final", type: "final" }],
       };
       mockPrisma.topic.findMany.mockResolvedValue([
-        { id: "topic-1", chapter: 1 },
+        { id: "topic-1", chapter: "1" },
       ]);
 
       const res = await POST(makeRequest(payload));
@@ -296,10 +296,10 @@ describe("POST /api/v1/import", () => {
       const payload = {
         code: "CS101",
         title: "Intro to CS",
-        topics: [{ title: "Intro", chapter: 1 }],
+        topics: [{ title: "Intro", chapter: "1" }],
       };
       mockPrisma.topic.findMany.mockResolvedValue([
-        { id: "topic-1", chapter: 1 },
+        { id: "topic-1", chapter: "1" },
       ]);
 
       const res = await POST(makeRequest(payload));
@@ -309,7 +309,7 @@ describe("POST /api/v1/import", () => {
         data: [
           expect.objectContaining({
             title: "Intro",
-            chapter: 1,
+            chapter: "1",
             assignedDate: null,
           }),
         ],

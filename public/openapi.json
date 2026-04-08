@@ -139,7 +139,7 @@
           "id": { "type": "string" },
           "courseId": { "type": "string" },
           "title": { "type": "string" },
-          "chapter": { "type": "integer" },
+          "chapter": { "type": "string" },
           "assignedDate": { "type": "string", "format": "date-time", "nullable": true },
           "status": { "$ref": "#/components/schemas/TopicStatus" },
           "sortOrder": { "type": "integer" },
@@ -391,7 +391,7 @@
         "type": "object",
         "properties": {
           "title": { "type": "string", "minLength": 1, "example": "Binary Search Trees" },
-          "chapter": { "type": "integer", "minimum": 1, "example": 5 },
+          "chapter": { "type": "string", "minLength": 1, "example": "2.1", "description": "Chapter label — any non-empty string, e.g. \"3\", \"2.1\", \"3a\". Must be unique within the course. Topics are ordered by import position, not by this label." },
           "assignedDate": { "type": "string", "format": "date-time", "nullable": true }
         },
         "required": ["title", "chapter"]
@@ -400,7 +400,7 @@
         "type": "object",
         "properties": {
           "title": { "type": "string", "minLength": 1 },
-          "chapter": { "type": "integer", "minimum": 1 },
+          "chapter": { "type": "string", "minLength": 1, "description": "Chapter label — any non-empty string, e.g. \"3\", \"2.1\", \"3a\". Must be unique within the course." },
           "assignedDate": { "type": "string", "format": "date-time", "nullable": true },
           "status": { "$ref": "#/components/schemas/TopicStatus" }
         }
@@ -501,7 +501,7 @@
               "type": "object",
               "properties": {
                 "title": { "type": "string", "minLength": 1 },
-                "chapter": { "type": "integer", "minimum": 1 },
+                "chapter": { "type": "string", "minLength": 1, "example": "2.1", "description": "Chapter label — any non-empty string, e.g. \"3\", \"2.1\", \"3a\". Must be unique within the course. Display order follows the array order of this topics list." },
                 "assignedDate": { "type": "string", "nullable": true, "description": "Date or datetime string (YYYY-MM-DD or ISO 8601)" }
               },
               "required": ["title", "chapter"]
@@ -528,7 +528,7 @@
               "properties": {
                 "title": { "type": "string", "minLength": 1 },
                 "type": { "type": "string", "enum": ["QUIZ", "MIDTERM", "FINAL"], "description": "Case-insensitive" },
-                "topicChapters": { "type": "array", "items": { "type": "integer", "minimum": 1 }, "default": [], "description": "Chapter numbers to link as ExamTopics" },
+                "topicChapters": { "type": "array", "items": { "type": "string", "minLength": 1 }, "default": [], "description": "Chapter labels to link as ExamTopics" },
                 "dueDate": { "type": "string", "nullable": true }
               },
               "required": ["title", "type"]
@@ -648,7 +648,7 @@
       "post": {
         "tags": ["Import"],
         "summary": "Import a full syllabus",
-        "description": "Creates a course with topics, assignments, and exams in a single transaction. Exam `topicChapters` are linked to topics by chapter number.",
+        "description": "Creates a course with topics, assignments, and exams in a single transaction. Exam `topicChapters` are linked to topics by chapter label. Topics are displayed in the order they appear in the `topics` array.",
         "requestBody": {
           "required": true,
           "content": {
@@ -872,7 +872,7 @@
         "summary": "List topics for a course",
         "responses": {
           "200": {
-            "description": "List of topics ordered by chapter",
+            "description": "List of topics ordered by import position (sortOrder)",
             "content": {
               "application/json": {
                 "schema": {
@@ -1827,14 +1827,14 @@
                               "courseCode": { "type": "string" },
                               "courseColor": { "type": "string" },
                               "courseId": { "type": "string" },
-                              "chapter": { "type": "integer" }
+                              "chapter": { "type": "string" }
                             },
                             "required": ["id", "title", "courseName", "courseCode", "courseColor", "courseId", "chapter"]
                           }
                         },
                         "nextTopics": {
                           "type": "array",
-                          "description": "First NOT_STARTED topic per active course (lowest chapter number)",
+                          "description": "First NOT_STARTED topic per active course (lowest sortOrder)",
                           "items": {
                             "type": "object",
                             "properties": {
@@ -1844,7 +1844,7 @@
                               "courseCode": { "type": "string" },
                               "courseColor": { "type": "string" },
                               "courseId": { "type": "string" },
-                              "chapter": { "type": "integer" }
+                              "chapter": { "type": "string" }
                             },
                             "required": ["id", "title", "courseName", "courseCode", "courseColor", "courseId", "chapter"]
                           }

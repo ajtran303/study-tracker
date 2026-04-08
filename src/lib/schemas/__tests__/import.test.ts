@@ -21,14 +21,14 @@ describe("SyllabusImportSchema", () => {
       instructor: "Dr. Smith",
       term: "Spring 2026",
       topics: [
-        { title: "Variables", chapter: 1, assignedDate: "2026-03-16" },
-        { title: "Functions", chapter: 2 },
+        { title: "Variables", chapter: "1", assignedDate: "2026-03-16" },
+        { title: "Functions", chapter: "2" },
       ],
       assignments: [
         { title: "Lab 1", type: "lab", dueDate: "2026-04-01" },
       ],
       exams: [
-        { title: "Midterm", type: "midterm", topicChapters: [1, 2], dueDate: "2026-05-01" },
+        { title: "Midterm", type: "midterm", topicChapters: ["1", "2"], dueDate: "2026-05-01" },
       ],
     });
     expect(result.success).toBe(true);
@@ -38,7 +38,7 @@ describe("SyllabusImportSchema", () => {
     const result = SyllabusImportSchema.safeParse({
       code: "CS101",
       title: "Intro",
-      topics: [{ title: "Ch1", chapter: 3, assignedDate: "2026-03-16" }],
+      topics: [{ title: "Ch1", chapter: "3", assignedDate: "2026-03-16" }],
     });
     expect(result.success).toBe(true);
   });
@@ -59,13 +59,43 @@ describe("SyllabusImportSchema", () => {
     const result = SyllabusImportSchema.safeParse({
       code: "CS101",
       title: "Intro",
-      topics: [{ title: "A", chapter: 1 }, { title: "B", chapter: 2 }],
-      exams: [{ title: "Quiz 1", type: "quiz", topicChapters: [1, 2] }],
+      topics: [{ title: "A", chapter: "1" }, { title: "B", chapter: "2" }],
+      exams: [{ title: "Quiz 1", type: "quiz", topicChapters: ["1", "2"] }],
     });
     expect(result.success).toBe(true);
     if (result.success) {
       expect(result.data.exams[0].type).toBe("QUIZ");
     }
+  });
+
+  it("accepts sub-chapter labels like '2.1' and '2.2' with exam linking", () => {
+    const result = SyllabusImportSchema.safeParse({
+      code: "CS101",
+      title: "Intro",
+      topics: [
+        { title: "Chapter 2 Part 1", chapter: "2.1" },
+        { title: "Chapter 2 Part 2", chapter: "2.2" },
+        { title: "Chapter 3", chapter: "3" },
+      ],
+      exams: [{ title: "Quiz 1", type: "quiz", topicChapters: ["2.1", "2.2"] }],
+    });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.topics).toHaveLength(3);
+      expect(result.data.exams[0].topicChapters).toEqual(["2.1", "2.2"]);
+    }
+  });
+
+  it("rejects duplicate sub-chapter labels", () => {
+    const result = SyllabusImportSchema.safeParse({
+      code: "CS101",
+      title: "Intro",
+      topics: [
+        { title: "Part A", chapter: "2.1" },
+        { title: "Part B", chapter: "2.1" },
+      ],
+    });
+    expect(result.success).toBe(false);
   });
 
   // ── Required fields ─────────────────────────────────────────────
@@ -96,7 +126,7 @@ describe("SyllabusImportSchema", () => {
     const result = SyllabusImportSchema.safeParse({
       code: "CS101",
       title: "Intro",
-      topics: [{ chapter: 1 }],
+      topics: [{ chapter: "1" }],
     });
     expect(result.success).toBe(false);
   });
@@ -110,20 +140,11 @@ describe("SyllabusImportSchema", () => {
     expect(result.success).toBe(false);
   });
 
-  it("rejects non-integer chapter", () => {
+  it("rejects empty string chapter", () => {
     const result = SyllabusImportSchema.safeParse({
       code: "CS101",
       title: "Intro",
-      topics: [{ title: "A", chapter: 1.5 }],
-    });
-    expect(result.success).toBe(false);
-  });
-
-  it("rejects negative chapter", () => {
-    const result = SyllabusImportSchema.safeParse({
-      code: "CS101",
-      title: "Intro",
-      topics: [{ title: "A", chapter: -1 }],
+      topics: [{ title: "A", chapter: "" }],
     });
     expect(result.success).toBe(false);
   });
@@ -133,8 +154,8 @@ describe("SyllabusImportSchema", () => {
       code: "CS101",
       title: "Intro",
       topics: [
-        { title: "A", chapter: 1 },
-        { title: "B", chapter: 1 },
+        { title: "A", chapter: "1" },
+        { title: "B", chapter: "1" },
       ],
     });
     expect(result.success).toBe(false);
@@ -144,7 +165,7 @@ describe("SyllabusImportSchema", () => {
     const result = SyllabusImportSchema.safeParse({
       code: "CS101",
       title: "Intro",
-      topics: [{ title: "A", chapter: 1 }],
+      topics: [{ title: "A", chapter: "1" }],
     });
     expect(result.success).toBe(true);
   });
@@ -216,12 +237,12 @@ describe("SyllabusImportSchema", () => {
     expect(result.success).toBe(true);
   });
 
-  it("rejects non-integer topicChapters values", () => {
+  it("rejects empty string topicChapters value", () => {
     const result = SyllabusImportSchema.safeParse({
       code: "CS101",
       title: "Intro",
-      topics: [{ title: "A", chapter: 1 }],
-      exams: [{ title: "Q1", type: "quiz", topicChapters: [1.5] }],
+      topics: [{ title: "A", chapter: "1" }],
+      exams: [{ title: "Q1", type: "quiz", topicChapters: [""] }],
     });
     expect(result.success).toBe(false);
   });
@@ -230,8 +251,8 @@ describe("SyllabusImportSchema", () => {
     const result = SyllabusImportSchema.safeParse({
       code: "CS101",
       title: "Intro",
-      topics: [{ title: "A", chapter: 1 }],
-      exams: [{ title: "Q1", type: "quiz", topicChapters: [1, 99] }],
+      topics: [{ title: "A", chapter: "1" }],
+      exams: [{ title: "Q1", type: "quiz", topicChapters: ["1", "99"] }],
     });
     expect(result.success).toBe(false);
   });

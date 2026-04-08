@@ -7,7 +7,7 @@ const dateOrDatetime = z.string().refine(
 
 export const TopicImportSchema = z.object({
   title: z.string().min(1),
-  chapter: z.number().int().positive(),
+  chapter: z.string().min(1),
   assignedDate: dateOrDatetime.optional().nullable(),
 });
 
@@ -20,7 +20,7 @@ export const AssignmentImportSchema = z.object({
 export const ExamImportSchema = z.object({
   title: z.string().min(1),
   type: z.string().transform(v => v.toUpperCase()).pipe(z.enum(["QUIZ", "MIDTERM", "FINAL"])),
-  topicChapters: z.array(z.number().int().positive()).optional().default([]),
+  topicChapters: z.array(z.string().min(1)).optional().default([]),
   dueDate: dateOrDatetime.optional().nullable(),
 });
 
