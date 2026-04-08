@@ -22,9 +22,11 @@ export async function getAuthUser(req: NextRequest) {
     // For JWT tokens, decode and find user
     try {
       const { decode } = await import("next-auth/jwt");
+      const secret = process.env.NEXTAUTH_SECRET;
+      if (!secret) throw new Error("NEXTAUTH_SECRET is not set");
       const decoded = await decode({
         token,
-        secret: process.env.NEXTAUTH_SECRET || "dev-secret",
+        secret,
         salt: "authjs.session-token",
       });
       if (decoded?.id) {

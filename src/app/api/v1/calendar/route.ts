@@ -9,6 +9,14 @@ export async function GET(req: NextRequest) {
   const startParam = req.nextUrl.searchParams.get("start");
   const endParam = req.nextUrl.searchParams.get("end");
 
+  const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+  if (startParam && !ISO_DATE.test(startParam)) {
+    return errorResponse("VALIDATION_ERROR", "start must be YYYY-MM-DD", 422);
+  }
+  if (endParam && !ISO_DATE.test(endParam)) {
+    return errorResponse("VALIDATION_ERROR", "end must be YYYY-MM-DD", 422);
+  }
+
   const start = startParam ? new Date(startParam) : new Date(0);
   const end = endParam ? new Date(endParam + "T23:59:59.999Z") : new Date("2099-12-31");
 

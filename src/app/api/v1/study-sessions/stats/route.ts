@@ -27,7 +27,7 @@ export async function GET(req: NextRequest) {
 
   const courses = courseIds.length
     ? await prisma.course.findMany({
-        where: { id: { in: courseIds } },
+        where: { id: { in: courseIds }, userId: user.id },
         select: { id: true, title: true, color: true },
       })
     : [];

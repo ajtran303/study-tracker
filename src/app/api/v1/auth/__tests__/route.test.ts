@@ -178,6 +178,7 @@ describe("POST /api/v1/auth/login", () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    process.env.NEXTAUTH_SECRET = "test-secret";
     const mod = await import("@/app/api/v1/auth/login/route");
     POST = mod.POST;
   });

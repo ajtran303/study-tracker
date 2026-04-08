@@ -34,9 +34,12 @@ export async function POST(req: NextRequest) {
   }
 
   // 4. Generate JWT
+  const secret = process.env.NEXTAUTH_SECRET;
+  if (!secret) return errorResponse("INTERNAL_ERROR", "Server misconfiguration", 500);
+
   const token = await encode({
     token: { id: user.id, email: user.email, name: user.name },
-    secret: process.env.NEXTAUTH_SECRET || "dev-secret",
+    secret,
     salt: "authjs.session-token",
   });
 
