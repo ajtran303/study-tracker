@@ -25,10 +25,25 @@ export async function GET(req: NextRequest) {
       },
       OR: [{ nextReviewAt: null }, { nextReviewAt: { lte: now } }],
     },
+    include: {
+      topic: {
+        select: {
+          title: true,
+          course: { select: { code: true } },
+        },
+      },
+    },
     orderBy: {
       nextReviewAt: { sort: "asc", nulls: "first" },
     },
   });
 
-  return successResponse(cards);
+  // Shuffle cards so review order is randomized each session
+  const shuffled = [...cards];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+
+  return successResponse(shuffled);
 }

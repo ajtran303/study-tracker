@@ -46,11 +46,13 @@ export function TimeByCourse({ data }: TimeByCourseProps) {
           </Pie>
           <Tooltip
             contentStyle={{
-              backgroundColor: "hsl(var(--popover))",
-              border: "1px solid hsl(var(--border))",
+              backgroundColor: "var(--popover)",
+              border: "1px solid var(--border)",
               borderRadius: 8,
+              color: "var(--popover-foreground)",
             }}
-            labelStyle={{ color: "hsl(var(--popover-foreground))" }}
+            labelStyle={{ color: "var(--popover-foreground)" }}
+            itemStyle={{ color: "var(--popover-foreground)" }}
             formatter={(value: number) => [
               `${(value / 60).toFixed(1)} hrs`,
               "Time",

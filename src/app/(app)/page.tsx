@@ -25,6 +25,16 @@ interface DailyData {
     courseName: string;
     courseColor: string;
     courseId: string;
+    courseCode: string;
+  }>;
+  nextTopics: Array<{
+    id: string;
+    title: string;
+    chapter: number;
+    courseName: string;
+    courseColor: string;
+    courseId: string;
+    courseCode: string;
   }>;
   srsDueCount: number;
   stats: {
@@ -38,8 +48,8 @@ function HomeSkeleton() {
   return (
     <div className="space-y-4 p-4">
       {/* Stats row skeleton */}
-      <div className="grid grid-cols-3 gap-3">
-        {[1, 2, 3].map((i) => (
+      <div className="grid grid-cols-2 gap-3">
+        {[1, 2].map((i) => (
           <Skeleton key={i} className="h-[72px] w-full" />
         ))}
       </div>
@@ -112,10 +122,10 @@ export default function HomePage() {
   const isBrandNew =
     data.deadlines.length === 0 &&
     data.inProgressTopics.length === 0 &&
+    data.nextTopics.length === 0 &&
     data.srsDueCount === 0 &&
     data.stats.todayMinutes === 0 &&
-    data.stats.weekAverage === 0 &&
-    data.stats.streak === 0;
+    data.stats.weekAverage === 0;
 
   if (isBrandNew) {
     return <EmptyWelcome />;
@@ -126,14 +136,13 @@ export default function HomePage() {
       <DailyStats
         todayMinutes={data.stats.todayMinutes}
         weekAverage={data.stats.weekAverage}
-        streak={data.stats.streak}
       />
 
       <SrsBanner srsDueCount={data.srsDueCount} />
 
       <DeadlineList deadlines={data.deadlines} />
 
-      <InProgress topics={data.inProgressTopics} />
+      <InProgress inProgress={data.inProgressTopics} nextUp={data.nextTopics} />
     </div>
   );
 }

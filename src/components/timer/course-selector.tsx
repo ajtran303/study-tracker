@@ -36,9 +36,9 @@ export function useCourses() {
       const json = await res.json();
       const data = json.data ?? [];
       setCourses(
-        data.map((c: { id: string; name: string; color: string; code?: string }) => ({
+        data.map((c: { id: string; title: string; color: string; code?: string }) => ({
           id: c.id,
-          name: c.name,
+          name: c.title,
           color: c.color,
           code: c.code,
         }))

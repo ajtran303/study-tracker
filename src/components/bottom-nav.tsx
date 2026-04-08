@@ -5,9 +5,11 @@ import Link from "next/link";
 import { useState } from "react";
 import {
   Home, BookOpen, Timer, Layers, Menu,
-  CalendarDays, BarChart3, Clock, FileText,
+  CalendarDays, BarChart3, Clock, FileText, LogOut,
 } from "lucide-react";
+import { signOut } from "next-auth/react";
 import { Sheet, SheetContent, SheetTrigger, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
 
 const tabs = [
@@ -73,6 +75,14 @@ export function BottomNav({ className }: { className?: string }) {
                   {link.label}
                 </Link>
               ))}
+              <Separator className="my-2" />
+              <button
+                onClick={() => { setOpen(false); signOut({ callbackUrl: "/login" }); }}
+                className="flex items-center gap-3 rounded-lg px-3 py-3 text-sm text-muted-foreground transition-colors hover:bg-accent/50"
+              >
+                <LogOut className="h-5 w-5" />
+                Sign Out
+              </button>
             </div>
           </SheetContent>
         </Sheet>

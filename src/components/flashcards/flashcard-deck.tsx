@@ -16,6 +16,7 @@ interface FlashcardData {
   back: string;
   topicId: string;
   nextReviewAt: string | null;
+  topic?: { title: string; course: { code: string } };
 }
 
 interface SessionStats {
@@ -212,6 +213,13 @@ function ReviewMode() {
           />
         </div>
       </div>
+
+      {/* Course / topic label */}
+      {card.topic && (
+        <p className="text-xs text-muted-foreground text-center">
+          {card.topic.course.code} &middot; {card.topic.title}
+        </p>
+      )}
 
       {/* Card */}
       <CardFlip

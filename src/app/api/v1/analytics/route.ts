@@ -80,5 +80,22 @@ export async function GET(req: NextRequest) {
     heatMap.push({ date: key, minutes: sessionsByDate.get(key) || 0 });
   }
 
-  return successResponse({ byCourse, byDayOfWeek, heatMap });
+  // Summary stats
+  const todayStart = new Date(now);
+  todayStart.setUTCHours(0, 0, 0, 0);
+  const weekStart = new Date(todayStart.getTime() - 6 * 24 * 60 * 60 * 1000);
+  const monthStart = new Date(todayStart.getTime() - 29 * 24 * 60 * 60 * 1000);
+
+  let todayMinutes = 0;
+  let weekMinutes = 0;
+  let monthMinutes = 0;
+  for (const s of sessions) {
+    const t = new Date(s.startedAt);
+    const mins = s.durationMinutes || 0;
+    if (t >= todayStart) todayMinutes += mins;
+    if (t >= weekStart) weekMinutes += mins;
+    if (t >= monthStart) monthMinutes += mins;
+  }
+
+  return successResponse({ byCourse, byDayOfWeek, heatMap, stats: { todayMinutes, weekMinutes, monthMinutes } });
 }

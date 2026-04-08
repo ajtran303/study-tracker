@@ -4,8 +4,9 @@ import { usePathname } from "next/navigation";
 import Link from "next/link";
 import {
   Home, BookOpen, Timer, Layers, Clock,
-  CalendarDays, BarChart3, FileText, GraduationCap,
+  CalendarDays, BarChart3, FileText, GraduationCap, LogOut,
 } from "lucide-react";
+import { signOut } from "next-auth/react";
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
 
@@ -53,6 +54,14 @@ export function DesktopSidebar({ className }: { className?: string }) {
         <Separator className="my-3" />
         {utilLinks.map((link) => <NavLink key={link.href} {...link} />)}
       </nav>
+      <Separator className="my-3" />
+      <button
+        onClick={() => signOut({ callbackUrl: "/login" })}
+        className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent/50 hover:text-accent-foreground"
+      >
+        <LogOut className="h-4 w-4" />
+        Sign Out
+      </button>
     </aside>
   );
 }

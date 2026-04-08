@@ -1465,7 +1465,7 @@
       "get": {
         "tags": ["Flashcards"],
         "summary": "Get cards due for review",
-        "description": "Returns flashcards where nextReviewAt is null or in the past, filtered to topics linked to UPCOMING exams in ACTIVE courses.",
+        "description": "Returns flashcards where nextReviewAt is null or in the past, filtered to topics linked to UPCOMING exams in ACTIVE courses. Cards are shuffled. Each card includes a nested `topic` object with the topic title and course code.",
         "responses": {
           "200": {
             "description": "Flashcards due for review",
@@ -1474,7 +1474,33 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "data": { "type": "array", "items": { "$ref": "#/components/schemas/Flashcard" } },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "allOf": [
+                          { "$ref": "#/components/schemas/Flashcard" },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "topic": {
+                                "type": "object",
+                                "properties": {
+                                  "title": { "type": "string" },
+                                  "course": {
+                                    "type": "object",
+                                    "properties": {
+                                      "code": { "type": "string" }
+                                    },
+                                    "required": ["code"]
+                                  }
+                                },
+                                "required": ["title", "course"]
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    },
                     "error": { "type": "null", "nullable": true }
                   }
                 }
@@ -1773,7 +1799,7 @@
       "get": {
         "tags": ["Dashboard"],
         "summary": "Get daily dashboard summary",
-        "description": "Returns upcoming deadlines (next 7 days), in-progress topics, SRS due count, and daily/weekly study stats including streak.",
+        "description": "Returns upcoming deadlines (next 7 days), in-progress topics, the next NOT_STARTED topic per course, SRS due count, and daily/weekly study stats.",
         "responses": {
           "200": {
             "description": "Daily summary",
@@ -1791,16 +1817,36 @@
                         },
                         "inProgressTopics": {
                           "type": "array",
+                          "description": "Topics with status STARTED",
                           "items": {
                             "type": "object",
                             "properties": {
                               "id": { "type": "string" },
                               "title": { "type": "string" },
                               "courseName": { "type": "string" },
+                              "courseCode": { "type": "string" },
                               "courseColor": { "type": "string" },
+                              "courseId": { "type": "string" },
                               "chapter": { "type": "integer" }
                             },
-                            "required": ["id", "title", "courseName", "courseColor", "chapter"]
+                            "required": ["id", "title", "courseName", "courseCode", "courseColor", "courseId", "chapter"]
+                          }
+                        },
+                        "nextTopics": {
+                          "type": "array",
+                          "description": "First NOT_STARTED topic per active course (lowest chapter number)",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": { "type": "string" },
+                              "title": { "type": "string" },
+                              "courseName": { "type": "string" },
+                              "courseCode": { "type": "string" },
+                              "courseColor": { "type": "string" },
+                              "courseId": { "type": "string" },
+                              "chapter": { "type": "integer" }
+                            },
+                            "required": ["id", "title", "courseName", "courseCode", "courseColor", "courseId", "chapter"]
                           }
                         },
                         "srsDueCount": { "type": "integer", "description": "Number of flashcards due for review" },
@@ -1814,7 +1860,7 @@
                           "required": ["todayMinutes", "weekAverage", "streak"]
                         }
                       },
-                      "required": ["deadlines", "inProgressTopics", "srsDueCount", "stats"]
+                      "required": ["deadlines", "inProgressTopics", "nextTopics", "srsDueCount", "stats"]
                     },
                     "error": { "type": "null", "nullable": true }
                   }
@@ -1880,9 +1926,19 @@
                             },
                             "required": ["date", "minutes"]
                           }
+                        },
+                        "stats": {
+                          "type": "object",
+                          "description": "Rolling study time totals",
+                          "properties": {
+                            "todayMinutes": { "type": "integer", "description": "Minutes studied today (UTC)" },
+                            "weekMinutes": { "type": "integer", "description": "Minutes studied in the last 7 days" },
+                            "monthMinutes": { "type": "integer", "description": "Minutes studied in the last 30 days" }
+                          },
+                          "required": ["todayMinutes", "weekMinutes", "monthMinutes"]
                         }
                       },
-                      "required": ["byCourse", "byDayOfWeek", "heatMap"]
+                      "required": ["byCourse", "byDayOfWeek", "heatMap", "stats"]
                     },
                     "error": { "type": "null", "nullable": true }
                   }

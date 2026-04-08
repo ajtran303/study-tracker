@@ -21,6 +21,7 @@ interface AnalyticsData {
   }>;
   byDayOfWeek: Array<{ day: string; minutes: number }>;
   heatMap: Array<{ date: string; minutes: number }>;
+  stats: { todayMinutes: number; weekMinutes: number; monthMinutes: number };
 }
 
 export default function AnalyticsPage() {
@@ -102,11 +103,32 @@ export default function AnalyticsPage() {
         <CardHeader>
           <CardTitle>Activity (Last 90 Days)</CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-4">
           {loading ? (
-            <Skeleton className="h-[120px] w-full" />
+            <>
+              <div className="grid grid-cols-3 gap-3">
+                {[1, 2, 3].map((i) => <Skeleton key={i} className="h-14 w-full" />)}
+              </div>
+              <Skeleton className="h-[120px] w-full" />
+            </>
           ) : data ? (
-            <StudyHeatMap data={data.heatMap} />
+            <>
+              <div className="grid grid-cols-3 gap-3 text-center">
+                <div className="rounded-lg border bg-card p-2">
+                  <p className="text-xs text-muted-foreground mb-0.5">Today</p>
+                  <p className="text-base font-bold">{data.stats.todayMinutes}<span className="text-xs font-normal text-muted-foreground"> min</span></p>
+                </div>
+                <div className="rounded-lg border bg-card p-2">
+                  <p className="text-xs text-muted-foreground mb-0.5">7 Days</p>
+                  <p className="text-base font-bold">{data.stats.weekMinutes}<span className="text-xs font-normal text-muted-foreground"> min</span></p>
+                </div>
+                <div className="rounded-lg border bg-card p-2">
+                  <p className="text-xs text-muted-foreground mb-0.5">30 Days</p>
+                  <p className="text-base font-bold">{data.stats.monthMinutes}<span className="text-xs font-normal text-muted-foreground"> min</span></p>
+                </div>
+              </div>
+              <StudyHeatMap data={data.heatMap} />
+            </>
           ) : null}
         </CardContent>
       </Card>

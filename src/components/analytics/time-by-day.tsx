@@ -25,32 +25,34 @@ export function TimeByDay({ data }: TimeByDayProps) {
       <BarChart data={data}>
         <CartesianGrid
           strokeDasharray="3 3"
-          stroke="hsl(var(--border))"
+          stroke="var(--border)"
         />
         <XAxis
           dataKey="day"
-          tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }}
-          axisLine={{ stroke: "hsl(var(--border))" }}
+          tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
+          axisLine={{ stroke: "var(--border)" }}
           tickLine={false}
         />
         <YAxis
-          tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }}
+          tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
           axisLine={false}
           tickLine={false}
           width={40}
         />
         <Tooltip
           contentStyle={{
-            backgroundColor: "hsl(var(--popover))",
-            border: "1px solid hsl(var(--border))",
+            backgroundColor: "var(--popover)",
+            border: "1px solid var(--border)",
             borderRadius: 8,
+            color: "var(--popover-foreground)",
           }}
-          labelStyle={{ color: "hsl(var(--popover-foreground))" }}
+          labelStyle={{ color: "var(--popover-foreground)" }}
+          itemStyle={{ color: "var(--popover-foreground)" }}
           formatter={(value: number) => [`${value} min`, "Avg"]}
         />
         <Bar
           dataKey="minutes"
-          fill="hsl(var(--primary))"
+          fill="var(--primary)"
           radius={[4, 4, 0, 0]}
         />
       </BarChart>

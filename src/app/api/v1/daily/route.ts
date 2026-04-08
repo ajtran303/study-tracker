@@ -64,10 +64,14 @@ export async function GET(req: NextRequest) {
     return new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime();
   });
 
-  // In-progress topics
-  const inProgressTopics: { id: string; title: string; courseName: string; courseColor: string; courseId: string; chapter: number }[] = [];
+  // In-progress topics + next topic per course
+  type TopicItem = { id: string; title: string; courseName: string; courseColor: string; courseId: string; chapter: number; courseCode: string };
+  const inProgressTopics: TopicItem[] = [];
+  const nextTopics: TopicItem[] = [];
+
   for (const course of courses) {
-    for (const t of course.topics) {
+    const sorted = [...course.topics].sort((a, b) => a.chapter - b.chapter);
+    for (const t of sorted) {
       if (t.status === "STARTED") {
         inProgressTopics.push({
           id: t.id,
@@ -76,8 +80,22 @@ export async function GET(req: NextRequest) {
           courseColor: course.color,
           courseId: course.id,
           chapter: t.chapter,
+          courseCode: course.code,
         });
       }
+    }
+    // First NOT_STARTED topic for this course (lowest chapter)
+    const next = sorted.find((t) => t.status === "NOT_STARTED");
+    if (next) {
+      nextTopics.push({
+        id: next.id,
+        title: next.title,
+        courseName: course.title,
+        courseColor: course.color,
+        courseId: course.id,
+        chapter: next.chapter,
+        courseCode: course.code,
+      });
     }
   }
 
@@ -144,6 +162,7 @@ export async function GET(req: NextRequest) {
   return successResponse({
     deadlines,
     inProgressTopics,
+    nextTopics,
     srsDueCount,
     stats: {
       todayMinutes,
